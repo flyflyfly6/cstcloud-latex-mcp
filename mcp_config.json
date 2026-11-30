@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "cstcloud-latex": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "cstcloud-latex-mcp"
+      ]
+    }
+  }
+}

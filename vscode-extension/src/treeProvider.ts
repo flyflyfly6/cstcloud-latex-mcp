@@ -1,0 +1,68 @@
+import * as vscode from 'vscode';
+import type { CSTCloudClient } from '../../src/api/client.js';
+import { listProjects } from '../../src/api/projects.js';
+import type { Project } from '../../src/types/index.js';
+
+export class ProjectTreeItem extends vscode.TreeItem {
+  constructor(
+    public readonly project: Project | null,
+    label: string,
+    isSyncing: boolean,
+  ) {
+    super(label, vscode.TreeItemCollapsibleState.None);
+
+    if (!project) {
+      this.contextValue = 'loginPrompt';
+      this.iconPath = new vscode.ThemeIcon('key');
+      this.command = {
+        command: 'cstcloudLatex.login',
+        title: 'Set CSTCloud Cookie',
+      };
+      return;
+    }
+
+    this.contextValue = isSyncing ? 'syncingProject' : 'project';
+    this.description = isSyncing ? 'Syncing' : project.accessLevel || '';
+    this.tooltip = `${project.name}\nID: ${project.id}\nLast updated: ${project.lastUpdated || 'unknown'}`;
+    this.iconPath = new vscode.ThemeIcon(isSyncing ? 'sync~spin' : 'book');
+  }
+}
+
+export class CSTCloudProjectsProvider implements vscode.TreeDataProvider<ProjectTreeItem> {
+  private readonly onDidChangeTreeDataEmitter = new vscode.EventEmitter<ProjectTreeItem | undefined | void>();
+  readonly onDidChangeTreeData = this.onDidChangeTreeDataEmitter.event;
+
+  constructor(
+    private readonly getClient: () => Promise<CSTCloudClient | null>,
+    private readonly isProjectSyncing: (projectId: string) => boolean,
+  ) {}
+
+  refresh(): void {
+    this.onDidChangeTreeDataEmitter.fire();
+  }
+
+  getTreeItem(element: ProjectTreeItem): vscode.TreeItem {
+    return element;
+  }
+
+  async getChildren(): Promise<ProjectTreeItem[]> {
+    const client = await this.getClient();
+    if (!client) {
+      return [new ProjectTreeItem(null, 'Click to set CSTCloud Cookie', false)];
+    }
+
+    try {
+      const projects = await listProjects(client);
+      if (projects.length === 0) {
+        return [];
+      }
+      return projects.map(
+        (p) => new ProjectTreeItem(p, p.name, this.isProjectSyncing(p.id)),
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      void vscode.window.showErrorMessage(`CSTCloud: Failed to list projects — ${msg}`);
+      return [new ProjectTreeItem(null, 'Authentication failed — Click to update Cookie', false)];
+    }
+  }
+}

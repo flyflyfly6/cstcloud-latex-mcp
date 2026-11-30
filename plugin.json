@@ -1,0 +1,12 @@
+{
+  "name": "cstcloud-latex",
+  "displayName": "CSTCloud LaTeX",
+  "description": "Connect Antigravity to CSTCloud (latex.cstcloud.cn) to browse, edit, compile, and bidirectionally sync Overleaf LaTeX projects as local IDE folders.",
+  "version": "0.1.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "List my LaTeX projects on CSTCloud",
+    "Sync my CSTCloud project to a local folder so I can open it in the IDE",
+    "Compile my CSTCloud LaTeX project and fix any errors"
+  ]
+}

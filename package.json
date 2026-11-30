@@ -1,0 +1,50 @@
+{
+  "name": "cstcloud-latex-mcp",
+  "version": "0.1.0",
+  "description": "MCP Server for editing LaTeX projects on latex.cstcloud.cn from any IDE",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "cstcloud-latex-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch"
+  },
+  "keywords": [
+    "mcp",
+    "latex",
+    "overleaf",
+    "cstcloud",
+    "vscode",
+    "cursor",
+    "antigravity"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "cheerio": "^1.0.0",
+    "ws": "^8.23.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "dist",
+    "plugin.json",
+    "mcp_config.json",
+    "assets",
+    "skills",
+    "rules",
+    "README.md",
+    "LICENSE"
+  ]
+}

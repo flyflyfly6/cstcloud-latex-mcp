@@ -1,0 +1,120 @@
+{
+  "name": "cstcloud-latex",
+  "displayName": "CSTCloud LaTeX",
+  "description": "Mount, edit, compile, and bidirectionally sync CSTCloud (latex.cstcloud.cn) Overleaf projects directly in VS Code.",
+  "version": "0.1.0",
+  "publisher": "nowhere",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other",
+    "SCM Providers"
+  ],
+  "keywords": [
+    "latex",
+    "cstcloud",
+    "overleaf",
+    "sync"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "cstcloud-latex",
+          "title": "CSTCloud LaTeX",
+          "icon": "media/activity-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "cstcloud-latex": [
+        {
+          "id": "cstcloudProjects",
+          "name": "CSTCloud Projects"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "cstcloudLatex.login",
+        "title": "CSTCloud: Set Session Cookie (Login)",
+        "icon": "$(key)"
+      },
+      {
+        "command": "cstcloudLatex.refreshProjects",
+        "title": "CSTCloud: Refresh Projects",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "cstcloudLatex.mountProject",
+        "title": "CSTCloud: Mount & Sync Project to Folder",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "cstcloudLatex.stopSync",
+        "title": "CSTCloud: Stop Bidirectional Sync",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "cstcloudLatex.compileProject",
+        "title": "CSTCloud: Compile Project Remotely",
+        "icon": "$(play)"
+      },
+      {
+        "command": "cstcloudLatex.showLogs",
+        "title": "CSTCloud: Show Sync Logs",
+        "icon": "$(output)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "cstcloudLatex.login",
+          "when": "view == cstcloudProjects",
+          "group": "navigation"
+        },
+        {
+          "command": "cstcloudLatex.refreshProjects",
+          "when": "view == cstcloudProjects",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "cstcloudLatex.mountProject",
+          "when": "view == cstcloudProjects && viewItem == project",
+          "group": "inline"
+        },
+        {
+          "command": "cstcloudLatex.stopSync",
+          "when": "view == cstcloudProjects && viewItem == syncingProject",
+          "group": "inline"
+        },
+        {
+          "command": "cstcloudLatex.compileProject",
+          "when": "view == cstcloudProjects && (viewItem == project || viewItem == syncingProject)",
+          "group": "inline"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run build && vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}
