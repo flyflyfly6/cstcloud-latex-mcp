@@ -115,7 +115,7 @@ Or ask your AI assistant to call `start_sync` with `project_id` and `local_dir`.
 
 ```bash
 # Clone the repo
-git clone https://github.com/YOUR_USERNAME/cstcloud-latex-mcp.git
+git clone https://github.com/flyflyfly6/cstcloud-latex-mcp.git
 cd cstcloud-latex-mcp
 
 # Install dependencies
