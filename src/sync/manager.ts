@@ -12,7 +12,18 @@ class SyncManager {
     client: CSTCloudClient,
     projectId: string,
     localDir: string,
+    options?: { stopOthers?: boolean },
   ): Promise<SyncStatus> {
+    const stopOthers = options?.stopOthers ?? true;
+    if (stopOthers) {
+      for (const [id, otherEngine] of this.sessions.entries()) {
+        if (id !== projectId) {
+          otherEngine.stop();
+          this.sessions.delete(id);
+        }
+      }
+    }
+
     const existing = this.sessions.get(projectId);
     if (existing) {
       return existing.getStatus();

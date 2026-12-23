@@ -40,13 +40,29 @@ import { handleWriteFile, WRITE_FILE_TOOL } from './tools/writeFile.js';
 import { handleCompileProject, COMPILE_PROJECT_TOOL } from './tools/compileProject.js';
 import { handleGetCompileLog, GET_COMPILE_LOG_TOOL } from './tools/getCompileLog.js';
 import {
+  GET_SYNC_DIR_TOOL,
+  handleGetSyncDir,
+  handleSetSyncDir,
   handleStartSync,
   handleStopSync,
   handleSyncStatus,
+  SET_SYNC_DIR_TOOL,
   START_SYNC_TOOL,
   STOP_SYNC_TOOL,
   SYNC_STATUS_TOOL,
 } from './tools/syncTools.js';
+import {
+  CREATE_PROJECT_TOOL,
+  DOWNLOAD_PDF_TOOL,
+  handleCreateProject,
+  handleDownloadPdf,
+  handleSetProjectSettings,
+  handleUploadDirectory,
+  handleUploadFile,
+  SET_PROJECT_SETTINGS_TOOL,
+  UPLOAD_DIRECTORY_TOOL,
+  UPLOAD_FILE_TOOL,
+} from './tools/projectPublishTools.js';
 
 // Cache for compile results (keyed by project ID)
 const compileCache = new Map<string, unknown>();
@@ -67,7 +83,7 @@ async function main() {
   // ── Create MCP Server ──
   const server = new McpServer({
     name: 'cstcloud-latex-mcp',
-    version: '0.1.0',
+    version: '0.2.0',
   });
 
   /**
@@ -211,6 +227,81 @@ async function main() {
     }),
   );
 
+  // 11. create_project
+  server.tool(
+    CREATE_PROJECT_TOOL.name,
+    CREATE_PROJECT_TOOL.description,
+    CREATE_PROJECT_TOOL.schema,
+    async (args) => withErrorHandling(async () => {
+      const c = await getClient();
+      return handleCreateProject(c, args);
+    }),
+  );
+
+  // 12. upload_file
+  server.tool(
+    UPLOAD_FILE_TOOL.name,
+    UPLOAD_FILE_TOOL.description,
+    UPLOAD_FILE_TOOL.schema,
+    async (args) => withErrorHandling(async () => {
+      const c = await getClient();
+      return handleUploadFile(c, args);
+    }),
+  );
+
+  // 13. upload_directory
+  server.tool(
+    UPLOAD_DIRECTORY_TOOL.name,
+    UPLOAD_DIRECTORY_TOOL.description,
+    UPLOAD_DIRECTORY_TOOL.schema,
+    async (args) => withErrorHandling(async () => {
+      const c = await getClient();
+      return handleUploadDirectory(c, args);
+    }),
+  );
+
+  // 14. set_project_settings
+  server.tool(
+    SET_PROJECT_SETTINGS_TOOL.name,
+    SET_PROJECT_SETTINGS_TOOL.description,
+    SET_PROJECT_SETTINGS_TOOL.schema,
+    async (args) => withErrorHandling(async () => {
+      const c = await getClient();
+      return handleSetProjectSettings(c, args);
+    }),
+  );
+
+  // 15. download_pdf
+  server.tool(
+    DOWNLOAD_PDF_TOOL.name,
+    DOWNLOAD_PDF_TOOL.description,
+    DOWNLOAD_PDF_TOOL.schema,
+    async (args) => withErrorHandling(async () => {
+      const c = await getClient();
+      return handleDownloadPdf(c, args, compileCache);
+    }),
+  );
+
+  // 16. set_sync_dir
+  server.tool(
+    SET_SYNC_DIR_TOOL.name,
+    SET_SYNC_DIR_TOOL.description,
+    SET_SYNC_DIR_TOOL.schema,
+    async (args) => withErrorHandling(async () => {
+      return handleSetSyncDir(args);
+    }),
+  );
+
+  // 17. get_sync_dir
+  server.tool(
+    GET_SYNC_DIR_TOOL.name,
+    GET_SYNC_DIR_TOOL.description,
+    GET_SYNC_DIR_TOOL.schema,
+    async (args) => withErrorHandling(async () => {
+      return handleGetSyncDir(args);
+    }),
+  );
+
   process.on('SIGINT', () => {
     syncManager.stopAll();
     process.exit(0);
@@ -225,7 +316,7 @@ async function main() {
   await server.connect(transport);
 
   console.error('[cstcloud-latex-mcp] Server started successfully');
-  console.error('[cstcloud-latex-mcp] Registered tools: list_projects, get_project_files, read_file, write_file, compile_project, get_compile_log, start_sync, stop_sync, sync_status');
+  console.error('[cstcloud-latex-mcp] Registered tools: list_projects, get_project_files, read_file, write_file, compile_project, get_compile_log, start_sync, stop_sync, sync_status, set_sync_dir, get_sync_dir, configure_auth, create_project, upload_file, upload_directory, set_project_settings, download_pdf');
 }
 
 async function runCliSync(args: string[]): Promise<void> {

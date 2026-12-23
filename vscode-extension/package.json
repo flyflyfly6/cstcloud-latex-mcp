@@ -2,7 +2,7 @@
   "name": "cstcloud-latex",
   "displayName": "CSTCloud LaTeX",
   "description": "Mount, edit, compile, and bidirectionally sync CSTCloud (latex.cstcloud.cn) Overleaf projects directly in VS Code.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "nowhere",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -54,12 +54,21 @@
       },
       {
         "command": "cstcloudLatex.mountProject",
-        "title": "CSTCloud: Mount & Sync Project to Folder",
+        "title": "同步",
         "icon": "$(cloud-download)"
       },
       {
+        "command": "cstcloudLatex.setSyncDir",
+        "title": "同步目录",
+        "icon": "$(folder)"
+      },
+      {
+        "command": "cstcloudLatex.handleProjectClick",
+        "title": "CSTCloud: Handle Project Click"
+      },
+      {
         "command": "cstcloudLatex.stopSync",
-        "title": "CSTCloud: Stop Bidirectional Sync",
+        "title": "停止同步",
         "icon": "$(debug-stop)"
       },
       {
@@ -89,18 +98,23 @@
       "view/item/context": [
         {
           "command": "cstcloudLatex.mountProject",
-          "when": "view == cstcloudProjects && viewItem == project",
-          "group": "inline"
+          "when": "view == cstcloudProjects && (viewItem == project || viewItem == syncingProject)",
+          "group": "inline@1"
+        },
+        {
+          "command": "cstcloudLatex.mountProject",
+          "when": "view == cstcloudProjects && (viewItem == project || viewItem == syncingProject)",
+          "group": "1_sync@1"
+        },
+        {
+          "command": "cstcloudLatex.setSyncDir",
+          "when": "view == cstcloudProjects && (viewItem == project || viewItem == syncingProject)",
+          "group": "1_sync@2"
         },
         {
           "command": "cstcloudLatex.stopSync",
           "when": "view == cstcloudProjects && viewItem == syncingProject",
-          "group": "inline"
-        },
-        {
-          "command": "cstcloudLatex.compileProject",
-          "when": "view == cstcloudProjects && (viewItem == project || viewItem == syncingProject)",
-          "group": "inline"
+          "group": "1_sync@3"
         }
       ]
     }

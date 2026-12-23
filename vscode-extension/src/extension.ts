@@ -7,6 +7,12 @@ import { compileProject } from '../../src/api/compile.js';
 import { listProjects } from '../../src/api/projects.js';
 import { initAuth, saveAuthConfig } from '../../src/auth/cookie.js';
 import { BidirectionalSyncEngine } from '../../src/sync/engine.js';
+import {
+  getSyncDirMapping,
+  listSyncDirMappings,
+  resolveTargetSyncDir,
+  setSyncDirMapping,
+} from '../../src/sync/mappings.js';
 import { getSyncStateDir, type SyncStateData } from '../../src/sync/state.js';
 import type { Project } from '../../src/types/index.js';
 import { CSTCloudProjectsProvider, type ProjectTreeItem } from './treeProvider.js';
@@ -17,6 +23,11 @@ let statusBar: vscode.StatusBarItem;
 let outputChannel: vscode.OutputChannel;
 let treeProvider: CSTCloudProjectsProvider;
 
+// Double-click detection state (VS Code TreeItem.command fires on single click)
+let lastClickProjectId: string | null = null;
+let lastClickTime = 0;
+const DOUBLE_CLICK_WINDOW_MS = 400;
+
 async function getClient(): Promise<CSTCloudClient | null> {
   if (cachedClient) return cachedClient;
   try {
@@ -25,6 +36,27 @@ async function getClient(): Promise<CSTCloudClient | null> {
     return cachedClient;
   } catch {
     return null;
+  }
+}
+
+function normalizeFsPath(p: string): string {
+  return path.resolve(p).toLowerCase();
+}
+
+function isFolderAlreadyOpen(targetDir: string): boolean {
+  const folders = vscode.workspace.workspaceFolders;
+  if (!folders || folders.length === 0) return false;
+  const target = normalizeFsPath(targetDir);
+  return folders.some((wf) => normalizeFsPath(wf.uri.fsPath) === target);
+}
+
+function stopOtherSyncSessions(keepProjectId?: string): void {
+  for (const [id, engine] of activeEngines.entries()) {
+    if (id !== keepProjectId) {
+      outputChannel.appendLine(`Stopping sync for previous project ${id} before switching.`);
+      engine.stop();
+      activeEngines.delete(id);
+    }
   }
 }
 
@@ -74,29 +106,112 @@ async function startSyncSession(
   }
 }
 
+async function promptAndSaveSyncDir(project: Project): Promise<string | undefined> {
+  const existingMapping = getSyncDirMapping(project.id);
+  const defaultUri = existingMapping?.localDir && fs.existsSync(existingMapping.localDir)
+    ? vscode.Uri.file(existingMapping.localDir)
+    : undefined;
+
+  const selected = await vscode.window.showOpenDialog({
+    canSelectFolders: true,
+    canSelectFiles: false,
+    canSelectMany: false,
+    defaultUri,
+    openLabel: '选择本地同步目录',
+  });
+  if (!selected || selected.length === 0) return undefined;
+
+  const targetDir = resolveTargetSyncDir(selected[0].fsPath, project.name, project.id);
+  setSyncDirMapping(project.id, targetDir, project.name);
+  treeProvider.refresh();
+  return targetDir;
+}
+
+async function syncAndOpenProject(client: CSTCloudClient, project: Project): Promise<void> {
+  const existingMapping = getSyncDirMapping(project.id);
+  let targetDir = existingMapping?.localDir;
+
+  if (!targetDir) {
+    targetDir = await promptAndSaveSyncDir(project);
+    if (!targetDir) return;
+  } else {
+    // Keep project name fresh in mappings
+    setSyncDirMapping(project.id, targetDir, project.name);
+  }
+
+  const alreadyOpen = isFolderAlreadyOpen(targetDir);
+
+  if (!alreadyOpen) {
+    // Switching to another project/folder: stop current sync session(s) first
+    stopOtherSyncSessions(project.id);
+    updateStatusBar();
+  }
+
+  await vscode.window.withProgress(
+    {
+      location: vscode.ProgressLocation.Notification,
+      title: `正在同步 "${project.name}" <-> ${targetDir}...`,
+    },
+    async () => {
+      await startSyncSession(client, project.id, targetDir!);
+    },
+  );
+
+  if (!alreadyOpen) {
+    // Close current folder and open the target local sync folder in the same window
+    await vscode.commands.executeCommand(
+      'vscode.openFolder',
+      vscode.Uri.file(targetDir),
+      { forceNewWindow: false },
+    );
+  } else {
+    void vscode.window.showInformationMessage(`已同步 "${project.name}" (${targetDir})`);
+  }
+}
+
 async function autoResumeWorkspaceSync(): Promise<void> {
   const folders = vscode.workspace.workspaceFolders;
   if (!folders || folders.length === 0) return;
 
-  const stateDir = getSyncStateDir();
-  if (!fs.existsSync(stateDir)) return;
-
   const client = await getClient();
   if (!client) return;
 
-  const files = fs.readdirSync(stateDir).filter((f) => f.endsWith('.json') && f !== 'config.json');
+  // 1. Check shared mappings.json first
+  for (const mapping of listSyncDirMappings()) {
+    if (!mapping.projectId || !mapping.localDir) continue;
+    const normalizedDir = normalizeFsPath(mapping.localDir);
+    const matched = folders.some((wf) => normalizeFsPath(wf.uri.fsPath) === normalizedDir);
+    if (matched && !activeEngines.has(mapping.projectId)) {
+      outputChannel.appendLine(
+        `Auto-resuming sync (mapping) for ${mapping.projectName || mapping.projectId} <-> ${mapping.localDir}`,
+      );
+      await startSyncSession(client, mapping.projectId, mapping.localDir);
+      return;
+    }
+  }
+
+  // 2. Fallback to legacy per-project sync state files
+  const stateDir = getSyncStateDir();
+  if (!fs.existsSync(stateDir)) return;
+
+  const files = fs
+    .readdirSync(stateDir)
+    .filter((f) => f.endsWith('.json') && f !== 'config.json' && f !== 'mappings.json');
   for (const file of files) {
     try {
       const raw = fs.readFileSync(path.join(stateDir, file), 'utf-8');
       const state = JSON.parse(raw) as SyncStateData;
       if (!state.projectId || !state.localDir) continue;
 
-      const normalizedStateDir = path.resolve(state.localDir).toLowerCase();
+      const normalizedStateDir = normalizeFsPath(state.localDir);
       const matched = folders.some(
-        (wf) => path.resolve(wf.uri.fsPath).toLowerCase() === normalizedStateDir,
+        (wf) => normalizeFsPath(wf.uri.fsPath) === normalizedStateDir,
       );
       if (matched && !activeEngines.has(state.projectId)) {
-        outputChannel.appendLine(`Auto-resuming sync for ${state.projectName || state.projectId} <-> ${state.localDir}`);
+        outputChannel.appendLine(
+          `Auto-resuming sync for ${state.projectName || state.projectId} <-> ${state.localDir}`,
+        );
+        setSyncDirMapping(state.projectId, state.localDir, state.projectName);
         await startSyncSession(client, state.projectId, state.localDir);
       }
     } catch {
@@ -202,36 +317,46 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const project = await pickProject(client, item);
       if (!project) return;
 
-      const selected = await vscode.window.showOpenDialog({
-        canSelectFolders: true,
-        canSelectFiles: false,
-        canSelectMany: false,
-        openLabel: 'Select Local Sync Folder',
-      });
-      if (!selected || selected.length === 0) return;
+      await syncAndOpenProject(client, project);
+    }),
 
-      const baseDir = selected[0].fsPath;
-      const safeName = project.name.replace(/[<>:"/\\|?*]+/g, '_').trim() || project.id;
-      const targetDir = path.basename(baseDir).toLowerCase() === safeName.toLowerCase()
-        ? baseDir
-        : path.join(baseDir, safeName);
+    vscode.commands.registerCommand('cstcloudLatex.setSyncDir', async (item?: ProjectTreeItem) => {
+      const client = await getClient();
+      if (!client) {
+        void vscode.window.showWarningMessage('Please set your CSTCloud Cookie first.');
+        await vscode.commands.executeCommand('cstcloudLatex.login');
+        return;
+      }
 
-      await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: `Syncing "${project.name}" to ${targetDir}...`,
-        },
-        async () => {
-          await startSyncSession(client, project.id, targetDir);
-        },
-      );
+      const project = await pickProject(client, item);
+      if (!project) return;
 
-      const action = await vscode.window.showInformationMessage(
-        `Synced "${project.name}" to ${targetDir}`,
-        'Open Folder',
-      );
-      if (action === 'Open Folder') {
-        await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(targetDir));
+      const savedDir = await promptAndSaveSyncDir(project);
+      if (savedDir) {
+        void vscode.window.showInformationMessage(
+          `已保存 "${project.name}" 的同步目录：${savedDir}（点击“同步”即可开始同步并打开）`,
+        );
+      }
+    }),
+
+    vscode.commands.registerCommand('cstcloudLatex.handleProjectClick', async (item?: ProjectTreeItem) => {
+      if (!item?.project) return;
+      const now = Date.now();
+      const pid = item.project.id;
+
+      if (lastClickProjectId === pid && now - lastClickTime <= DOUBLE_CLICK_WINDOW_MS) {
+        lastClickProjectId = null;
+        lastClickTime = 0;
+        const client = await getClient();
+        if (!client) {
+          void vscode.window.showWarningMessage('Please set your CSTCloud Cookie first.');
+          await vscode.commands.executeCommand('cstcloudLatex.login');
+          return;
+        }
+        await syncAndOpenProject(client, item.project);
+      } else {
+        lastClickProjectId = pid;
+        lastClickTime = now;
       }
     }),
 

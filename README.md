@@ -76,9 +76,16 @@ Once configured, your AI assistant can use these tools:
 | `write_file` | Update a document's content |
 | `compile_project` | Trigger remote LaTeX compilation |
 | `get_compile_log` | Get compilation errors and warnings |
-| `start_sync` | Start real-time bidirectional sync to a local folder |
+| `start_sync` | Start real-time bidirectional sync (reuses saved folder if `local_dir` omitted; stops other sessions by default) |
 | `stop_sync` | Stop an active bidirectional sync session |
 | `sync_status` | Inspect active sync sessions and logs |
+| `set_sync_dir` | Save or update a project's local sync directory in `~/.cstcloud-sync/mappings.json` |
+| `get_sync_dir` | Query saved project-to-folder sync mappings |
+| `create_project` | Create a new LaTeX project on CSTCloud |
+| `upload_file` | Upload a single local file (text or binary) to a project |
+| `upload_directory` | Idempotently upload a local LaTeX folder with auto-detection and `dry_run` preview |
+| `set_project_settings` | Set the project's main root document and compiler |
+| `download_pdf` | Download the compiled PDF and optionally compare against a local PDF |
 
 ### 4. Bidirectional Sync (Open in IDE)
 
@@ -134,7 +141,8 @@ CSTCLOUD_COOKIE="your-cookie" node dist/index.js
 - [x] Document read/write
 - [x] Remote compilation and log parsing
 - [x] Bidirectional file sync (local ↔ cloud)
-- [ ] PDF download/preview
+- [x] Create project, upload local folder, and configure root doc/compiler
+- [x] PDF download and lightweight local-vs-cloud consistency comparison
 - [ ] Multi-server support
 
 ## License

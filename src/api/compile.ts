@@ -178,6 +178,58 @@ export async function getCompileLog(
   return { raw, entries: parseCompileLog(raw) };
 }
 
+/**
+ * Download the compiled PDF from a project's most recent build.
+ */
+export async function downloadCompiledPdf(
+  client: CSTCloudClient,
+  projectId: string,
+  compileResult?: CompileResult,
+): Promise<Buffer> {
+  const candidateUrls: string[] = [];
+
+  if (compileResult?.outputFiles) {
+    const pdfFile = compileResult.outputFiles.find(
+      (f) => f.path === 'output.pdf' || f.type === 'pdf' || f.path.endsWith('.pdf'),
+    );
+    if (pdfFile?.url) {
+      if (pdfFile.url.startsWith('http')) {
+        try {
+          const parsed = new URL(pdfFile.url);
+          candidateUrls.push(parsed.pathname + parsed.search);
+        } catch {
+          candidateUrls.push(pdfFile.url);
+        }
+      } else {
+        candidateUrls.push(
+          pdfFile.url.startsWith('/') ? pdfFile.url : `/project/${encodeURIComponent(projectId)}/output/${pdfFile.url}`,
+        );
+      }
+    }
+  }
+
+  candidateUrls.push(`/project/${encodeURIComponent(projectId)}/output/output.pdf`);
+
+  let lastError: Error | null = null;
+  for (const url of candidateUrls) {
+    try {
+      const buf = await client.downloadBuffer(url);
+      if (buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-') {
+        return buf;
+      }
+      lastError = new Error(`Response from ${url} is not a valid PDF (${buf.length} bytes).`);
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+
+  throw new Error(
+    `Failed to download compiled PDF for project ${projectId}. ` +
+    'Please ensure compile_project succeeded first.' +
+    (lastError ? ` Last error: ${lastError.message}` : ''),
+  );
+}
+
 // ─── Internal helpers ───
 
 function findFileAndLine(

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { CSTCloudClient } from '../../src/api/client.js';
 import { listProjects } from '../../src/api/projects.js';
+import { getSyncDirMapping } from '../../src/sync/mappings.js';
 import type { Project } from '../../src/types/index.js';
 
 export class ProjectTreeItem extends vscode.TreeItem {
@@ -21,10 +22,28 @@ export class ProjectTreeItem extends vscode.TreeItem {
       return;
     }
 
+    const mapping = getSyncDirMapping(project.id);
+    const savedDir = mapping?.localDir;
+
     this.contextValue = isSyncing ? 'syncingProject' : 'project';
-    this.description = isSyncing ? 'Syncing' : project.accessLevel || '';
-    this.tooltip = `${project.name}\nID: ${project.id}\nLast updated: ${project.lastUpdated || 'unknown'}`;
+    this.description = isSyncing
+      ? 'Syncing'
+      : savedDir
+        ? savedDir
+        : project.accessLevel || '';
+    this.tooltip = [
+      project.name,
+      `ID: ${project.id}`,
+      savedDir ? `同步目录: ${savedDir}` : '同步目录: 未设置',
+      `Last updated: ${project.lastUpdated || 'unknown'}`,
+      '双击或点击右侧按钮开始同步并打开本地文件夹',
+    ].join('\n');
     this.iconPath = new vscode.ThemeIcon(isSyncing ? 'sync~spin' : 'book');
+    this.command = {
+      command: 'cstcloudLatex.handleProjectClick',
+      title: 'Handle Project Click',
+      arguments: [this],
+    };
   }
 }
 

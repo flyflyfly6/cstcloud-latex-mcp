@@ -66,6 +66,92 @@ export async function getProjectFileTree(
 }
 
 /**
+ * Create a new project on CSTCloud (Overleaf CE).
+ *
+ * Uses `POST /project/new` with `{ projectName, template: 'none' }`.
+ */
+export async function createProject(
+  client: CSTCloudClient,
+  projectName: string,
+  template: string = 'none',
+): Promise<{ projectId: string; name: string; url: string }> {
+  const trimmed = projectName.trim();
+  if (!trimmed) {
+    throw new Error('Project name must not be empty.');
+  }
+
+  const response = await client.post('/project/new', {
+    projectName: trimmed,
+    template,
+  });
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    throw new Error(
+      `Failed to create project "${trimmed}": HTTP ${response.status} ${response.statusText}` +
+      (text ? ` — ${text.slice(0, 300)}` : ''),
+    );
+  }
+
+  const data = (await response.json()) as {
+    project_id?: string;
+    projectId?: string;
+    _id?: string;
+    id?: string;
+  };
+  const projectId = data.project_id || data.projectId || data._id || data.id;
+  if (!projectId) {
+    throw new Error(
+      `Project creation succeeded but response did not include project_id: ${JSON.stringify(data)}`,
+    );
+  }
+
+  const baseUrl = client.getAuth().baseUrl.replace(/\/+$/, '');
+  return {
+    projectId,
+    name: trimmed,
+    url: `${baseUrl}/project/${projectId}`,
+  };
+}
+
+/**
+ * Update project settings (root document and/or LaTeX compiler).
+ *
+ * Uses `POST /project/:id/settings` (Overleaf CE).
+ */
+export async function updateProjectSettings(
+  client: CSTCloudClient,
+  projectId: string,
+  settings: {
+    rootDocId?: string;
+    compiler?: 'pdflatex' | 'xelatex' | 'lualatex' | 'latex';
+  },
+): Promise<{ updated: Record<string, string> }> {
+  const body: Record<string, string> = {};
+  if (settings.rootDocId) body.rootDocId = settings.rootDocId;
+  if (settings.compiler) body.compiler = settings.compiler;
+
+  if (Object.keys(body).length === 0) {
+    return { updated: {} };
+  }
+
+  const response = await client.post(
+    `/project/${encodeURIComponent(projectId)}/settings`,
+    body,
+  );
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    throw new Error(
+      `Failed to update project settings for ${projectId}: HTTP ${response.status} ${response.statusText}` +
+      (text ? ` — ${text.slice(0, 300)}` : ''),
+    );
+  }
+
+  return { updated: body };
+}
+
+/**
  * Flatten a hierarchical file tree into a list of files with full paths.
  */
 export function flattenFileTree(root: FileTreeItem, prefix: string = ''): FlatFileEntry[] {
