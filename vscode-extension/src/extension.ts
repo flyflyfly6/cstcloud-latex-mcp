@@ -16,6 +16,7 @@ import {
 import { getSyncStateDir, type SyncStateData } from '../../src/sync/state.js';
 import type { Project } from '../../src/types/index.js';
 import { CSTCloudProjectsProvider, type ProjectTreeItem } from './treeProvider.js';
+import { runLocalCompile } from './localCompile.js';
 
 const activeEngines = new Map<string, BidirectionalSyncEngine>();
 let cachedClient: CSTCloudClient | null = null;
@@ -78,6 +79,13 @@ function updateStatusBar(): void {
   statusBar.show();
 }
 
+function getConfiguredPullDebounceSeconds(): number {
+  const val = vscode.workspace
+    .getConfiguration('cstcloudLatex.sync')
+    .get<number>('pullDebounceSeconds', 3);
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, val) : 3;
+}
+
 async function startSyncSession(
   client: CSTCloudClient,
   projectId: string,
@@ -89,9 +97,15 @@ async function startSyncSession(
     activeEngines.delete(projectId);
   }
 
-  const engine = new BidirectionalSyncEngine(client, projectId, localDir, (msg) => {
-    outputChannel.appendLine(`[${projectId}] ${msg}`);
-  });
+  const engine = new BidirectionalSyncEngine(
+    client,
+    projectId,
+    localDir,
+    (msg) => {
+      outputChannel.appendLine(`[${projectId}] ${msg}`);
+    },
+    { pullDebounceSeconds: getConfiguredPullDebounceSeconds() },
+  );
   activeEngines.set(projectId, engine);
   try {
     await engine.start();
@@ -163,7 +177,7 @@ async function syncAndOpenProject(client: CSTCloudClient, project: Project): Pro
       'vscode.openFolder',
       vscode.Uri.file(targetDir),
       { forceNewWindow: false },
-    );
+  );
   } else {
     void vscode.window.showInformationMessage(`已同步 "${project.name}" (${targetDir})`);
   }
@@ -184,7 +198,7 @@ async function autoResumeWorkspaceSync(): Promise<void> {
     if (matched && !activeEngines.has(mapping.projectId)) {
       outputChannel.appendLine(
         `Auto-resuming sync (mapping) for ${mapping.projectName || mapping.projectId} <-> ${mapping.localDir}`,
-      );
+  );
       await startSyncSession(client, mapping.projectId, mapping.localDir);
       return;
     }
@@ -206,11 +220,11 @@ async function autoResumeWorkspaceSync(): Promise<void> {
       const normalizedStateDir = normalizeFsPath(state.localDir);
       const matched = folders.some(
         (wf) => normalizeFsPath(wf.uri.fsPath) === normalizedStateDir,
-      );
+  );
       if (matched && !activeEngines.has(state.projectId)) {
         outputChannel.appendLine(
           `Auto-resuming sync for ${state.projectName || state.projectId} <-> ${state.localDir}`,
-        );
+  );
         setSyncDirMapping(state.projectId, state.localDir, state.projectName);
         await startSyncSession(client, state.projectId, state.localDir);
       }
@@ -335,8 +349,36 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (savedDir) {
         void vscode.window.showInformationMessage(
           `已保存 "${project.name}" 的同步目录：${savedDir}（点击“同步”即可开始同步并打开）`,
-        );
+  );
       }
+    }),
+
+    vscode.commands.registerCommand('cstcloudLatex.setPullDebounce', async () => {
+      const current = getConfiguredPullDebounceSeconds();
+      const input = await vscode.window.showInputBox({
+        prompt: '设置云端改动拉取到本地的等待秒数（0 表示实时拉取，默认 3）',
+        value: String(current),
+        ignoreFocusOut: true,
+        validateInput: (val) => {
+          const trimmed = val.trim();
+          if (!trimmed) return '请输入一个非负数字';
+          const num = Number(trimmed);
+          if (!Number.isFinite(num) || num < 0) return '请输入大于或等于 0 的数字';
+          return undefined;
+        },
+      });
+      if (input === undefined) return;
+
+      const seconds = Math.max(0, Number(input.trim()));
+      await vscode.workspace
+        .getConfiguration('cstcloudLatex.sync')
+        .update('pullDebounceSeconds', seconds, vscode.ConfigurationTarget.Global);
+      treeProvider.refresh();
+      void vscode.window.showInformationMessage(
+        seconds === 0
+          ? '已设为实时拉取（0 秒），立即生效。'
+          : `已将云端拉取防抖间隔设为 ${seconds} 秒，立即生效。`,
+      );
     }),
 
     vscode.commands.registerCommand('cstcloudLatex.handleProjectClick', async (item?: ProjectTreeItem) => {
@@ -406,11 +448,33 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
             void vscode.window.showWarningMessage(`Compile finished with status: ${result.status}`);
           }
         },
-      );
+  );
+    }),
+
+    vscode.commands.registerCommand('cstcloudLatex.localCompile', async () => {
+      await runLocalCompile(outputChannel);
     }),
 
     vscode.commands.registerCommand('cstcloudLatex.showLogs', () => {
       outputChannel.show();
+    }),
+
+    vscode.workspace.onDidSaveTextDocument((doc) => {
+      if (!doc.fileName.toLowerCase().endsWith('.tex')) return;
+      const onSave = vscode.workspace
+        .getConfiguration('cstcloudLatex.localCompile')
+        .get<boolean>('onSave', false);
+      if (onSave) {
+        void runLocalCompile(outputChannel, doc, { isAutoSave: true });
+      }
+    }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('cstcloudLatex.sync.pullDebounceSeconds')) {
+        const seconds = getConfiguredPullDebounceSeconds();
+        for (const engine of activeEngines.values()) {
+          engine.setPullDebounceSeconds(seconds);
+        }
+      }
     }),
   );
 

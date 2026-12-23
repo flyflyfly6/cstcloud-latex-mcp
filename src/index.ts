@@ -83,7 +83,7 @@ async function main() {
   // ── Create MCP Server ──
   const server = new McpServer({
     name: 'cstcloud-latex-mcp',
-    version: '0.2.0',
+    version: '0.2.1',
   });
 
   /**

@@ -2,7 +2,7 @@
   "name": "cstcloud-latex",
   "displayName": "CSTCloud LaTeX",
   "description": "Mount, edit, compile, and bidirectionally sync CSTCloud (latex.cstcloud.cn) Overleaf projects directly in VS Code.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "nowhere",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -63,6 +63,11 @@
         "icon": "$(folder)"
       },
       {
+        "command": "cstcloudLatex.setPullDebounce",
+        "title": "同步间隔",
+        "icon": "$(watch)"
+      },
+      {
         "command": "cstcloudLatex.handleProjectClick",
         "title": "CSTCloud: Handle Project Click"
       },
@@ -74,6 +79,11 @@
       {
         "command": "cstcloudLatex.compileProject",
         "title": "CSTCloud: Compile Project Remotely",
+        "icon": "$(cloud)"
+      },
+      {
+        "command": "cstcloudLatex.localCompile",
+        "title": "本地编译并预览pdf",
         "icon": "$(play)"
       },
       {
@@ -83,6 +93,13 @@
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "cstcloudLatex.localCompile",
+          "when": "editorLangId == latex || resourceExtname == .tex",
+          "group": "navigation@1"
+        }
+      ],
       "view/title": [
         {
           "command": "cstcloudLatex.login",
@@ -112,11 +129,43 @@
           "group": "1_sync@2"
         },
         {
+          "command": "cstcloudLatex.setPullDebounce",
+          "when": "view == cstcloudProjects && (viewItem == project || viewItem == syncingProject)",
+          "group": "1_sync@3"
+        },
+        {
           "command": "cstcloudLatex.stopSync",
           "when": "view == cstcloudProjects && viewItem == syncingProject",
-          "group": "1_sync@3"
+          "group": "1_sync@4"
         }
       ]
+    },
+    "configuration": {
+      "title": "CSTCloud LaTeX",
+      "properties": {
+        "cstcloudLatex.localCompile.compiler": {
+          "type": "string",
+          "enum": ["auto", "pdflatex", "xelatex", "lualatex", "latex"],
+          "default": "auto",
+          "description": "Local LaTeX compiler used by latexmk (auto detects from magic comment, .latexmkrc, or CJK packages)."
+        },
+        "cstcloudLatex.localCompile.onSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically run local compilation when saving a .tex file."
+        },
+        "cstcloudLatex.localCompile.latexmkPath": {
+          "type": "string",
+          "default": "latexmk",
+          "description": "Path to the latexmk executable."
+        },
+        "cstcloudLatex.sync.pullDebounceSeconds": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "description": "Seconds to wait after cloud edits stop before pulling changes to local files. Set to 0 for immediate real-time pull."
+        }
+      }
     }
   },
   "scripts": {

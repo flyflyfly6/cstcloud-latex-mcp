@@ -35,6 +35,11 @@ export const START_SYNC_TOOL = {
       .boolean()
       .optional()
       .describe('Stop other active sync sessions before starting this one (default: true)'),
+    pull_debounce_seconds: z
+      .number()
+      .min(0)
+      .optional()
+      .describe('Seconds to wait after cloud edits stop before pulling to local (0 = real-time, default: 3 or CSTCLOUD_PULL_DEBOUNCE_SEC)'),
     setup_ide_task: z
       .boolean()
       .optional()
@@ -91,6 +96,7 @@ export async function handleStartSync(
     project_id: string;
     local_dir?: string;
     stop_others?: boolean;
+    pull_debounce_seconds?: number;
     setup_ide_task?: boolean;
   },
 ) {
@@ -110,6 +116,7 @@ export async function handleStartSync(
 
   const status = await syncManager.startSync(client, args.project_id, resolvedDir, {
     stopOthers: args.stop_others ?? true,
+    pullDebounceSeconds: args.pull_debounce_seconds,
   });
   setSyncDirMapping(args.project_id, resolvedDir, status.projectName);
 

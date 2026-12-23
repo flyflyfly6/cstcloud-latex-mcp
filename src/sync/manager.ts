@@ -12,7 +12,7 @@ class SyncManager {
     client: CSTCloudClient,
     projectId: string,
     localDir: string,
-    options?: { stopOthers?: boolean },
+    options?: { stopOthers?: boolean; pullDebounceSeconds?: number },
   ): Promise<SyncStatus> {
     const stopOthers = options?.stopOthers ?? true;
     if (stopOthers) {
@@ -26,12 +26,21 @@ class SyncManager {
 
     const existing = this.sessions.get(projectId);
     if (existing) {
+      if (typeof options?.pullDebounceSeconds === 'number') {
+        existing.setPullDebounceSeconds(options.pullDebounceSeconds);
+      }
       return existing.getStatus();
     }
 
-    const engine = new BidirectionalSyncEngine(client, projectId, localDir, (msg) => {
-      console.error(`[sync:${projectId}] ${msg}`);
-    });
+    const engine = new BidirectionalSyncEngine(
+      client,
+      projectId,
+      localDir,
+      (msg) => {
+        console.error(`[sync:${projectId}] ${msg}`);
+      },
+      { pullDebounceSeconds: options?.pullDebounceSeconds },
+    );
     this.sessions.set(projectId, engine);
     try {
       return await engine.start();

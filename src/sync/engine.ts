@@ -137,8 +137,13 @@ export class BidirectionalSyncEngine {
   private reconcileTimer: NodeJS.Timeout | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private debounceTimers = new Map<string, NodeJS.Timeout>();
+  private cloudPullTimers = new Map<string, NodeJS.Timeout>();
   private suppressedLocal = new Map<string, number>();
+  private joinedDocs = new Set<string>();
+  private rootDocId = '';
+  private rootOutputPdf: string | null = null;
   private queue: Promise<void> = Promise.resolve();
+  private pullDebounceMs: number;
   private running = false;
   private reconnectAttempt = 0;
   private projectName = '';
@@ -158,9 +163,32 @@ export class BidirectionalSyncEngine {
     private readonly projectId: string,
     private readonly localDir: string,
     private readonly logger?: (msg: string) => void,
+    options?: { pullDebounceSeconds?: number },
   ) {
     fs.mkdirSync(localDir, { recursive: true });
     this.ignore = new IgnoreMatcher(localDir);
+    const envRaw = process.env.CSTCLOUD_PULL_DEBOUNCE_SEC;
+    const envSec = envRaw !== undefined && envRaw !== '' ? Number(envRaw) : NaN;
+    const resolvedSec =
+      typeof options?.pullDebounceSeconds === 'number' && Number.isFinite(options.pullDebounceSeconds)
+        ? options.pullDebounceSeconds
+        : Number.isFinite(envSec)
+          ? envSec
+          : 3;
+    this.pullDebounceMs = Math.max(0, resolvedSec) * 1000;
+  }
+
+  /**
+   * Hot-update the cloud-to-local pull debounce delay (0 = immediate real-time pull).
+   */
+  setPullDebounceSeconds(seconds: number): void {
+    const clamped = Number.isFinite(seconds) ? Math.max(0, seconds) : 3;
+    this.pullDebounceMs = clamped * 1000;
+    this.log(
+      clamped === 0
+        ? 'Cloud pull debounce updated: real-time (0s).'
+        : `Cloud pull debounce updated: ${clamped}s.`,
+    );
   }
 
   private log(msg: string): void {
@@ -242,6 +270,10 @@ export class BidirectionalSyncEngine {
       clearTimeout(timer);
     }
     this.debounceTimers.clear();
+    for (const timer of this.cloudPullTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.cloudPullTimers.clear();
     if (this.watcher) {
       this.watcher.close();
       this.watcher = null;
@@ -250,6 +282,7 @@ export class BidirectionalSyncEngine {
       this.socket.close();
       this.socket = null;
     }
+    this.joinedDocs.clear();
     this.log('Bidirectional sync stopped.');
   }
 
@@ -277,11 +310,20 @@ export class BidirectionalSyncEngine {
     const project: JoinedProjectData = await socket.connect();
     this.socket = socket;
     this.reconnectAttempt = 0;
+    this.joinedDocs.clear();
 
     this.projectName = project.name || this.projectId;
-    const rootId = project.rootFolder?.[0]?._id ?? '';
+    if (project.rootDoc_id) {
+      this.rootDocId = project.rootDoc_id;
+    }
+    const rootFolder = project.rootFolder?.[0];
+    const rootId = rootFolder?._id ?? '';
     if (rootId) {
       this.rootFolderId = rootId;
+    }
+    if (rootFolder) {
+      const { files } = flattenCloudTree(rootFolder);
+      this.updateRootOutputPdf(files);
     }
     if (!this.state) {
       this.state = new SyncStateStore(this.projectId, this.projectName, this.localDir, this.rootFolderId);
@@ -291,10 +333,32 @@ export class BidirectionalSyncEngine {
 
     this.log(`Socket.IO connected to "${this.projectName}"`);
 
+    // Subscribe to all existing text docs so Overleaf broadcasts otUpdateApplied in real time
+    if (rootFolder) {
+      const { files } = flattenCloudTree(rootFolder);
+      for (const f of files) {
+        if (f.type === 'doc') {
+          await this.subscribeDoc(f.id);
+        }
+      }
+      this.log(`Subscribed to ${this.joinedDocs.size} cloud doc(s) for real-time updates.`);
+    }
+
     socket.on('otUpdateApplied', (args) => {
       const update = args[0] as { doc?: string } | undefined;
       if (update?.doc) {
-        void this.enqueue(() => this.pullSingleDocById(update.doc!));
+        const docId = update.doc;
+        if (this.pullDebounceMs <= 0) {
+          void this.enqueue(() => this.pullSingleDocById(docId));
+          return;
+        }
+        const existing = this.cloudPullTimers.get(docId);
+        if (existing) clearTimeout(existing);
+        const timer = setTimeout(() => {
+          this.cloudPullTimers.delete(docId);
+          void this.enqueue(() => this.pullSingleDocById(docId));
+        }, this.pullDebounceMs);
+        this.cloudPullTimers.set(docId, timer);
       } else {
         void this.enqueue(() => this.reconcile());
       }
@@ -350,7 +414,7 @@ export class BidirectionalSyncEngine {
     this.watcher = fs.watch(this.localDir, { recursive: true }, (_eventType, filename) => {
       if (!filename || !this.running) return;
       const relPath = toPosix(filename.toString());
-      if (this.ignore.isIgnored(relPath, false) || this.isSuppressed(relPath)) {
+      if (this.ignore.isIgnored(relPath, false) || this.isCompiledOutputPdf(relPath) || this.isSuppressed(relPath)) {
         return;
       }
 
@@ -366,6 +430,31 @@ export class BidirectionalSyncEngine {
     });
   }
 
+  private updateRootOutputPdf(cloudFiles: CloudFileNode[]): void {
+    if (!this.rootDocId) return;
+    const rootDoc = cloudFiles.find((f) => f.type === 'doc' && f.id === this.rootDocId);
+    if (rootDoc && rootDoc.path.toLowerCase().endsWith('.tex')) {
+      this.rootOutputPdf = rootDoc.path.replace(/\.tex$/i, '.pdf').toLowerCase();
+    }
+  }
+
+  private isCompiledOutputPdf(relPath: string): boolean {
+    if (!this.rootOutputPdf) return false;
+    return relPath.replace(/\\/g, '/').toLowerCase() === this.rootOutputPdf;
+  }
+
+  private async subscribeDoc(docId: string): Promise<void> {
+    if (!this.socket || !this.socket.isConnected() || this.joinedDocs.has(docId)) {
+      return;
+    }
+    try {
+      await this.socket.joinDoc(docId);
+      this.joinedDocs.add(docId);
+    } catch {
+      // Ignore individual joinDoc failures; reconcile() will still pick up changes
+    }
+  }
+
   private scanLocalTree(): { folders: LocalEntry[]; files: LocalEntry[] } {
     const folders: LocalEntry[] = [];
     const files: LocalEntry[] = [];
@@ -377,6 +466,7 @@ export class BidirectionalSyncEngine {
         const absPath = path.join(absDir, entry.name);
         const isDir = entry.isDirectory();
         if (this.ignore.isIgnored(relPath, isDir)) continue;
+        if (!isDir && this.isCompiledOutputPdf(relPath)) continue;
 
         if (isDir) {
           folders.push({ relPath, absPath, isDirectory: true });
@@ -611,6 +701,7 @@ export class BidirectionalSyncEngine {
       });
       this.stats.pushed++;
       this.log(`↑ Created cloud doc: ${relPath}`);
+      await this.subscribeDoc(created._id);
     } else {
       const buf = fs.readFileSync(absPath);
       const hash = sha256(buf);
@@ -935,6 +1026,14 @@ export class BidirectionalSyncEngine {
     for (const lf of local.files) {
       if (!cloudFileMap.has(lf.relPath) && !this.state.getEntry(lf.relPath)) {
         await this.pushNewLocalFile(lf.relPath, lf.absPath);
+      }
+    }
+
+    // Keep real-time subscriptions up to date for any newly discovered cloud docs
+    this.updateRootOutputPdf(Array.from(cloudFileMap.values()));
+    for (const cf of cloudFileMap.values()) {
+      if (cf.type === 'doc' && !this.joinedDocs.has(cf.id)) {
+        await this.subscribeDoc(cf.id);
       }
     }
 

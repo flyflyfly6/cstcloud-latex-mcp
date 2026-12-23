@@ -24,6 +24,9 @@ export class ProjectTreeItem extends vscode.TreeItem {
 
     const mapping = getSyncDirMapping(project.id);
     const savedDir = mapping?.localDir;
+    const pullDebounce = vscode.workspace
+      .getConfiguration('cstcloudLatex.sync')
+      .get<number>('pullDebounceSeconds', 3);
 
     this.contextValue = isSyncing ? 'syncingProject' : 'project';
     this.description = isSyncing
@@ -35,6 +38,7 @@ export class ProjectTreeItem extends vscode.TreeItem {
       project.name,
       `ID: ${project.id}`,
       savedDir ? `同步目录: ${savedDir}` : '同步目录: 未设置',
+      `同步间隔: ${pullDebounce === 0 ? '实时 (0s)' : `${pullDebounce}s`}`,
       `Last updated: ${project.lastUpdated || 'unknown'}`,
       '双击或点击右侧按钮开始同步并打开本地文件夹',
     ].join('\n');
