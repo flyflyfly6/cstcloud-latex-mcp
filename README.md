@@ -1,5 +1,7 @@
 # cstcloud-latex-mcp
 
+English | [简体中文](README.zh-CN.md)
+
 > MCP Server for editing LaTeX projects on [latex.cstcloud.cn](https://latex.cstcloud.cn) from any IDE.
 
 A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server and VS Code / Antigravity extension that lets you manage, edit, compile, and bidirectionally sync your CSTCloud LaTeX projects directly from VS Code, Cursor, Antigravity, and any other MCP-compatible editor.
@@ -79,6 +81,7 @@ Once configured, your AI assistant can use these tools:
 | `start_sync` | Start real-time bidirectional sync (reuses saved folder if `local_dir` omitted; stops other sessions by default) |
 | `stop_sync` | Stop an active bidirectional sync session |
 | `sync_status` | Inspect active sync sessions and logs |
+| `configure_auth` | Verify and save your CSTCloud session cookie to `~/.cstcloud-sync/config.json` |
 | `set_sync_dir` | Save or update a project's local sync directory in `~/.cstcloud-sync/mappings.json` |
 | `get_sync_dir` | Query saved project-to-folder sync mappings |
 | `create_project` | Create a new LaTeX project on CSTCloud |
@@ -117,6 +120,7 @@ Or ask your AI assistant to call `start_sync` with `project_id` and `local_dir`.
 |----------|----------|-------------|
 | `CSTCLOUD_COOKIE` | ✅ | Your `overleaf.sid` session cookie |
 | `CSTCLOUD_BASE_URL` | ❌ | Custom server URL (default: `https://latex.cstcloud.cn`) |
+| `CSTCLOUD_PULL_DEBOUNCE_SEC` | ❌ | Seconds to wait after cloud edits stop before pulling to local (`0` = real-time, default: `3`) |
 
 ## Development
 
