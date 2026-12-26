@@ -1,38 +1,45 @@
 # cstcloud-latex-mcp
 
-English | [简体中文](README.zh-CN.md)
+简体中文 | [English](README.en.md)
 
-> MCP Server for editing LaTeX projects on [latex.cstcloud.cn](https://latex.cstcloud.cn) from any IDE.
+> 在任意 IDE 中编辑 [latex.cstcloud.cn](https://latex.cstcloud.cn) 上 LaTeX 项目的 MCP Server 与 VS Code / Antigravity 插件。
 
-A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server and VS Code / Antigravity extension that lets you manage, edit, compile, and bidirectionally sync your CSTCloud LaTeX projects directly from VS Code, Cursor, Antigravity, and any other MCP-compatible editor.
+一个 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 服务器及 VS Code / Antigravity 扩展，让你可以在 VS Code、Cursor、Antigravity 以及任何兼容 MCP 的编辑器中直接管理、编辑、本地/云端编译并双向同步中国科技云（CSTCloud）LaTeX 项目。
 
-## VS Code Extension
+## VS Code / Antigravity 插件
 
-Search **`CSTCloud LaTeX`** (or **`nowhere.cstcloud-latex`**) in the **VS Code Extensions Marketplace** (or Open VSX), or install directly from:
+在 **VS Code 扩展商店** 或 **Open VSX** 中搜索 **`CSTCloud LaTeX`**（或 **`nowhere.cstcloud-latex`**），或通过以下链接直接安装：
 - <https://marketplace.visualstudio.com/items?itemName=nowhere.cstcloud-latex>
 
-## Features
+插件主要能力：
+- **同步目录记忆**：每篇论文的本地同步路径保存于 `~/.cstcloud-sync/mappings.json`，与 MCP Server 共享；首次选择路径后自动记忆，再次点击同步或双击论文直接同步并打开本地文件夹。
+- **右键菜单与实时拉取**：右键论文支持 **`同步`**、**`同步目录`**、**`同步间隔`**（默认 `3` 秒防抖，`0` 表示实时拉取，修改后热生效）及 **`停止同步`**。
+- **本地编译并预览 PDF**：打开 `.tex` 文件时，编辑区右上角提供 **`▶`（本地编译并预览pdf）** 按钮，自动调用本机 `latexmk` 编译并在右侧分屏打开生成的 PDF。
 
-- 📋 **List Projects** — Browse all your LaTeX projects
-- 📁 **File Tree** — View the full file/folder structure of any project
-- 📖 **Read Files** — Read `.tex`, `.bib`, `.cls`, and other source files
-- ✏️ **Write Files** — Edit and save file content back to the cloud
-- 🔨 **Compile** — Trigger remote LaTeX compilation (pdflatex, xelatex, lualatex)
-- 📊 **Compile Logs** — Get structured error/warning reports from build logs
+## 功能特性
 
-## Quick Start
+- 📋 **项目列表** — 浏览你在 CSTCloud 上的所有 LaTeX 项目
+- 📁 **文件树** — 查看任意项目的完整文件/文件夹结构
+- 📖 **读取文件** — 读取 `.tex`、`.bib`、`.cls`、`.sty` 等源文件
+- ✏️ **写入文件** — 修改并保存文件内容到云端
+- 🔨 **远程编译** — 触发云端 LaTeX 编译（pdflatex、xelatex、lualatex）
+- 📊 **编译日志** — 获取结构化的错误和警告报告
+- 🔄 **双向同步** — 本地与云端实时双向同步，支持断线重连和冲突备份
+- 🚀 **新建与上传** — 新建项目、幂等上传本地目录、自动检测主文档/编译器并对比本地与云端 PDF
 
-### 1. Get Your Cookie
+## 快速开始
 
-1. Visit [latex.cstcloud.cn](https://latex.cstcloud.cn) and log in
-2. Open DevTools (F12) → Application → Cookies
-3. Copy the value of the `overleaf.sid` cookie
+### 1. 获取 Cookie
 
-### 2. Configure Your IDE
+1. 登录 [latex.cstcloud.cn](https://latex.cstcloud.cn)
+2. 按 `F12` 打开开发者工具 → **Application** → **Cookies**
+3. 复制 `overleaf.sid` 的 Cookie 值
+
+### 2. 配置 IDE
 
 #### VS Code / Cursor
 
-Add to your MCP settings (`.vscode/mcp.json` or user settings):
+在 MCP 配置（`.vscode/mcp.json` 或用户设置）中添加：
 
 ```json
 {
@@ -41,7 +48,7 @@ Add to your MCP settings (`.vscode/mcp.json` or user settings):
       "command": "npx",
       "args": ["cstcloud-latex-mcp"],
       "env": {
-        "CSTCLOUD_COOKIE": "your-overleaf.sid-cookie-value"
+        "CSTCLOUD_COOKIE": "你的-overleaf.sid-cookie-值"
       }
     }
   }
@@ -50,7 +57,7 @@ Add to your MCP settings (`.vscode/mcp.json` or user settings):
 
 #### Antigravity
 
-Add to your MCP configuration:
+在 MCP 配置文件中添加：
 
 ```json
 {
@@ -59,96 +66,95 @@ Add to your MCP configuration:
       "command": "npx",
       "args": ["cstcloud-latex-mcp"],
       "env": {
-        "CSTCLOUD_COOKIE": "your-overleaf.sid-cookie-value"
+        "CSTCLOUD_COOKIE": "你的-overleaf.sid-cookie-值"
       }
     }
   }
 }
 ```
 
-### 3. Start Using
+### 3. MCP 工具列表
 
-Once configured, your AI assistant can use these tools:
+配置完成后，AI 助手可以调用以下 17 个工具：
 
-| Tool | Description |
-|------|-------------|
-| `list_projects` | List all your LaTeX projects |
-| `get_project_files` | Get the file tree of a project |
-| `read_file` | Read a document's content |
-| `write_file` | Update a document's content |
-| `compile_project` | Trigger remote LaTeX compilation |
-| `get_compile_log` | Get compilation errors and warnings |
-| `start_sync` | Start real-time bidirectional sync (reuses saved folder if `local_dir` omitted; stops other sessions by default) |
-| `stop_sync` | Stop an active bidirectional sync session |
-| `sync_status` | Inspect active sync sessions and logs |
-| `configure_auth` | Verify and save your CSTCloud session cookie to `~/.cstcloud-sync/config.json` |
-| `set_sync_dir` | Save or update a project's local sync directory in `~/.cstcloud-sync/mappings.json` |
-| `get_sync_dir` | Query saved project-to-folder sync mappings |
-| `create_project` | Create a new LaTeX project on CSTCloud |
-| `upload_file` | Upload a single local file (text or binary) to a project |
-| `upload_directory` | Idempotently upload a local LaTeX folder with auto-detection and `dry_run` preview |
-| `set_project_settings` | Set the project's main root document and compiler |
-| `download_pdf` | Download the compiled PDF and optionally compare against a local PDF |
+| 工具 | 说明 |
+|------|------|
+| `list_projects` | 列出所有 LaTeX 项目 |
+| `get_project_files` | 获取指定项目的文件树 |
+| `read_file` | 读取文档内容 |
+| `write_file` | 更新文档内容 |
+| `compile_project` | 触发云端 LaTeX 编译 |
+| `get_compile_log` | 获取编译错误与警告日志 |
+| `start_sync` | 启动双向同步（未传 `local_dir` 时自动复用已保存路径；默认停止其他会话） |
+| `stop_sync` | 停止指定的双向同步会话 |
+| `sync_status` | 查看活跃同步会话与最近日志 |
+| `configure_auth` | 验证并保存 CSTCloud 会话 Cookie 至 `~/.cstcloud-sync/config.json` |
+| `set_sync_dir` | 在 `~/.cstcloud-sync/mappings.json` 中保存或修改项目的本地同步目录 |
+| `get_sync_dir` | 查询已保存的项目与本地目录映射 |
+| `create_project` | 在 CSTCloud 上新建 LaTeX 项目 |
+| `upload_file` | 上传单个本地文件（文本或二进制）到项目 |
+| `upload_directory` | 幂等上传本地 LaTeX 目录，支持自动检测主文档/编译器与 `dry_run` 预览 |
+| `set_project_settings` | 设置项目主文档（rootDoc）和编译器 |
+| `download_pdf` | 下载云端编译生成的 PDF，并可选与本地 PDF 做一致性对比 |
 
-### 4. Bidirectional Sync (Open in IDE)
-
-Sync any CSTCloud project to a local folder and open it directly in your IDE:
+### 4. 双向同步（在 IDE 中直接打开）
 
 ```bash
-# Continuous bidirectional sync
+# 持续双向同步
 CSTCLOUD_COOKIE="your-cookie" node dist/index.js sync <projectId> ./my-paper
 
-# One-shot reconciliation
+# 单次对账同步
 CSTCLOUD_COOKIE="your-cookie" node dist/index.js sync <projectId> ./my-paper --once
 ```
 
-Or ask your AI assistant to call `start_sync` with `project_id` and `local_dir`. Sync metadata is stored in `~/.cstcloud-sync/`, and IDE/LaTeX temporary files are ignored by default (customizable via `.cstcloudignore`).
+也可以直接让 AI 调用 `start_sync`。同步状态保存在 `~/.cstcloud-sync/` 中，默认忽略 IDE 与 LaTeX 临时构建产物（可通过 `.cstcloudignore` 自定义）。
 
-**Example conversation:**
+**对话示例：**
 
-> **You:** "Show me my LaTeX projects on CSTCloud"
+> **你：** “列出我在 CSTCloud 上的 LaTeX 项目”
 >
-> **AI:** *(calls `list_projects`)* "You have 3 projects: ..."
+> **AI：** *（调用 `list_projects`）* “你有 3 个项目：……”
 >
-> **You:** "Open the main.tex file in my thesis project and fix the bibliography errors"
+> **你：** “打开我毕业论文项目的 main.tex 并修复参考文献报错”
 >
-> **AI:** *(calls `get_project_files` → `read_file` → `write_file` → `compile_project` → `get_compile_log`)*
+> **AI：** *（调用 `get_project_files` → `read_file` → `write_file` → `compile_project` → `get_compile_log`）*
 
-## Environment Variables
+## 环境变量
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `CSTCLOUD_COOKIE` | ✅ | Your `overleaf.sid` session cookie |
-| `CSTCLOUD_BASE_URL` | ❌ | Custom server URL (default: `https://latex.cstcloud.cn`) |
-| `CSTCLOUD_PULL_DEBOUNCE_SEC` | ❌ | Seconds to wait after cloud edits stop before pulling to local (`0` = real-time, default: `3`) |
+| 变量 | 必填 | 说明 |
+|------|------|------|
+| `CSTCLOUD_COOKIE` | ✅ | `overleaf.sid` 会话 Cookie |
+| `CSTCLOUD_BASE_URL` | ❌ | 自定义服务地址（默认：`https://latex.cstcloud.cn`） |
+| `CSTCLOUD_PULL_DEBOUNCE_SEC` | ❌ | 云端停止编辑后等待多少秒再拉取到本地（`0` 为实时，默认：`3`） |
 
-## Development
+## 本地开发
 
 ```bash
-# Clone the repo
+# 克隆仓库
 git clone https://github.com/flyflyfly6/cstcloud-latex-mcp.git
 cd cstcloud-latex-mcp
 
-# Install dependencies
+# 安装依赖
 npm install
 
-# Build
+# 编译
 npm run build
 
-# Run locally
+# 本地运行
 CSTCLOUD_COOKIE="your-cookie" node dist/index.js
 ```
 
-## Roadmap
+## 路线图
 
-- [x] Project listing and file tree
-- [x] Document read/write
-- [x] Remote compilation and log parsing
-- [x] Bidirectional file sync (local ↔ cloud)
-- [x] Create project, upload local folder, and configure root doc/compiler
-- [x] PDF download and lightweight local-vs-cloud consistency comparison
-- [ ] Multi-server support
+- [x] 项目列表与文件树
+- [x] 文档读取与写入
+- [x] 远程编译与日志解析
+- [x] 双向文件同步（本地 ↔ 云端）
+- [x] 新建项目、上传本地目录与自动设置主文档/编译器
+- [x] PDF 下载与轻量本地/云端一致性对比
+- [x] VS Code 插件本地 `latexmk` 编译与分屏预览 PDF
+- [ ] 多服务器支持
 
-## License
+## 开源协议
 
 [MIT](LICENSE)
