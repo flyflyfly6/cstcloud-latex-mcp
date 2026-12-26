@@ -4,9 +4,9 @@
 
 > MCP Server for editing LaTeX projects on [latex.cstcloud.cn](https://latex.cstcloud.cn) from any IDE.
 
-A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server and VS Code / Antigravity extension that lets you manage, edit, compile, and bidirectionally sync your CSTCloud LaTeX projects directly from VS Code, Cursor, Antigravity, and any other MCP-compatible editor.
+A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server and VS Code / Cursor / Antigravity extension that lets you manage, edit, compile, and bidirectionally sync your CSTCloud LaTeX projects directly from VS Code, Cursor, Antigravity, and any other MCP-compatible editor.
 
-## VS Code Extension
+## VS Code / Cursor / Antigravity Extension
 
 Search **`CSTCloud LaTeX`** (or **`nowhere.cstcloud-latex`**) in the **VS Code Extensions Marketplace** (or Open VSX), or install directly from:
 - <https://marketplace.visualstudio.com/items?itemName=nowhere.cstcloud-latex>

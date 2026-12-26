@@ -2,11 +2,11 @@
 
 简体中文 | [English](README.en.md)
 
-> 在任意 IDE 中编辑 [latex.cstcloud.cn](https://latex.cstcloud.cn) 上 LaTeX 项目的 MCP Server 与 VS Code / Antigravity 插件。
+> 在任意 IDE 中编辑 [latex.cstcloud.cn](https://latex.cstcloud.cn) 上 LaTeX 项目的 MCP Server 与 VS Code / Cursor / Antigravity 插件。
 
-一个 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 服务器及 VS Code / Antigravity 扩展，让你可以在 VS Code、Cursor、Antigravity 以及任何兼容 MCP 的编辑器中直接管理、编辑、本地/云端编译并双向同步中国科技云（CSTCloud）LaTeX 项目。
+一个 [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) 服务器及 VS Code / Cursor / Antigravity 扩展，让你可以在 VS Code、Cursor、Antigravity 以及任何兼容 MCP 的编辑器中直接管理、编辑、本地/云端编译并双向同步中国科技云（CSTCloud）LaTeX 项目。
 
-## VS Code / Antigravity 插件
+## VS Code / Cursor / Antigravity 插件
 
 在 **VS Code 扩展商店** 或 **Open VSX** 中搜索 **`CSTCloud LaTeX`**（或 **`nowhere.cstcloud-latex`**），或通过以下链接直接安装：
 - <https://marketplace.visualstudio.com/items?itemName=nowhere.cstcloud-latex>
@@ -152,7 +152,7 @@ CSTCLOUD_COOKIE="your-cookie" node dist/index.js
 - [x] 双向文件同步（本地 ↔ 云端）
 - [x] 新建项目、上传本地目录与自动设置主文档/编译器
 - [x] PDF 下载与轻量本地/云端一致性对比
-- [x] VS Code 插件本地 `latexmk` 编译与分屏预览 PDF
+- [x] VS Code / Cursor / Antigravity 插件本地 `latexmk` 编译与分屏预览 PDF
 - [ ] 多服务器支持
 
 ## 开源协议
